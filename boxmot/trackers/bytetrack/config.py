@@ -34,6 +34,11 @@ class ByteTrackConfig(TrackerConfig):
         motion_fusion_only_position: Gate and blend centers instead of full box geometry.
         duplicate_distance_thresh: Maximum IoU distance for suppressing duplicates
             between active and lost tracks. Zero disables duplicate suppression.
+        new_track_thresh: Minimum confidence to start a new track. None uses
+            ``track_thresh``. Values at or below ``track_thresh`` have no effect.
+        fuse_second_associate: Fuse detection confidence into low-score-pass costs.
+        motion_fusion_gate_scale: Multiplier for the 95% chi-square gate of
+            ``motion_fusion``. It has no effect when ``motion_fusion`` is ``off``.
     """
 
     min_conf: float = field(default=0.1, metadata={"ge": 0.0, "le": 1.0})
@@ -48,6 +53,9 @@ class ByteTrackConfig(TrackerConfig):
     motion_fusion_lambda: float = field(default=0.98, metadata={"ge": 0.0, "le": 1.0})
     motion_fusion_only_position: bool = False
     duplicate_distance_thresh: float = field(default=0.15, metadata={"ge": 0.0, "le": 1.0})
+    new_track_thresh: float | None = field(default=None, metadata={"ge": 0.0, "le": 1.0})
+    fuse_second_associate: bool = False
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
 
     use_cmc: bool = False
     cmc_method: str = field(default="sof", metadata={"choices": ("ecc", "orb", "sof", "sift")})
