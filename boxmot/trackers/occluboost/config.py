@@ -37,6 +37,8 @@ class OccluBoostConfig(BoostTrackConfig):
             are suppressed, retaining the older track.
         lambda_emb_multiplier: Appearance-weight multiplier in AABB first-pass matching.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        r_size_scale: Factor of the measurement noise of height and aspect ratio
+            (XYHR filter and AABB tracks only).
     """
 
     max_age: int = field(default=146, metadata={"ge": 0})
@@ -68,6 +70,7 @@ class OccluBoostConfig(BoostTrackConfig):
     tentative_max_age: int = field(default=3, metadata={"ge": 0})
     duplicate_iou_thresh: float = 0.9571823233925608
     lambda_emb_multiplier: float = field(default=2.9476295884842885, metadata={"ge": 0})
+    r_size_scale: float = field(default=1.0, metadata={"gt": 0.0})
 
     sof_target_width: int | None = field(default=192, metadata={"gt": 0})
     sof_ransac_reproj_threshold: float = field(default=3.0, metadata={"gt": 0})

@@ -49,6 +49,7 @@ from boxmot.trackers.common.association.iou import AssociationFunction
 from boxmot.trackers.common.association.matching import fuse_iou, fuse_score, solve_assignment
 from boxmot.trackers.common.constructor import BoxTrackerOptions, validate_runtime_options
 from boxmot.trackers.common.motion.kalman_filters.config import KalmanConfig
+from boxmot.trackers.common.motion.models import MotionModelKind
 from boxmot.trackers.common.tracking.track import TrackState, sync_track_meta
 from boxmot.trackers.occluboost.config import OccluBoostConfig
 
@@ -210,6 +211,8 @@ class OccluBoost(BoostTrack):
             lambda_shape=self.lambda_shape,
             s_sim_corr=self.s_sim_corr,
             lambda_emb_multiplier=self.lambda_emb_multiplier,
+            mhd_softmax_temp=self.config.mhd_softmax_temp,
+            mhd_limit=self.config.mhd_limit,
             appearance_thresh=self.appearance_thresh,
             appearance_iou_fraction=self.appearance_iou_fraction,
             geometry_matrix=geometry_similarity,
@@ -365,6 +368,9 @@ class OccluBoost(BoostTrack):
                     track_confidence_decay=self.config.track_confidence_decay,
                     track_confidence_warmup=self.config.track_confidence_warmup,
                 )
+                # ponytail: AABB path only. The OBB path keeps the upstream noise (OBB is out of scope).
+                if new_trk.motion_model.kind is MotionModelKind.XYHR:
+                    new_trk.kf.cov_update_policy.r_size_scale = self.config.r_size_scale
                 # Tentative until confirmed; high-conf detections skip the
                 # confirmation period so first-frame appearances still emit.
                 new_trk.is_activated = bool(dets[i, 4] >= self.instant_confirm_thresh or self.confirm_hits <= 1)

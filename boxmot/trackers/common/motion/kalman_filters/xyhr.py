@@ -21,6 +21,8 @@ class ConstantNoiseXYHR:
 
     # Per-class noise registry: {cls_id: {"q_pos_diag": ndarray, "q_vel_diag": ndarray, "r_diag": ndarray}}
     _per_class_noise: dict[int, dict] = {}
+    # Factor of the default measurement noise of height and aspect ratio. A tracker sets it on the instance.
+    r_size_scale: float = 1.0
 
     def __init__(self, dim_x: int, dim_z: int = 4, cls_id: int | None = None):
         self.dim_x = dim_x
@@ -63,9 +65,10 @@ class ConstantNoiseXYHR:
         return self._default_r()
 
     def _default_r(self) -> np.ndarray:
+        s = self.r_size_scale
         if self.dim_z == 5:
-            return np.diag([1.0, 1.0, 10.0, 0.01, 0.01]).astype(float)
-        return np.diag([1.0, 1.0, 10.0, 0.01]).astype(float)
+            return np.diag([1.0, 1.0, 10.0 * s, 0.01 * s, 0.01]).astype(float)
+        return np.diag([1.0, 1.0, 10.0 * s, 0.01 * s]).astype(float)
 
     def get_q(self, *, dt: float | None = None) -> np.ndarray:
         """Return discrete baseline noise or continuous density for explicit dt."""
