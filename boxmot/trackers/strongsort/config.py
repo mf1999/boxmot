@@ -34,6 +34,11 @@ class StrongSortConfig(TrackerConfig):
         geometric_recovery_max_age: Maximum unmatched age eligible for geometric
             fallback after appearance matching, measured after prediction.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        motion_fusion_gate_scale: Multiplier of the 95% chi-square motion gate.
+            It has an effect only when ``motion_fusion`` is not ``off``.
+        output_coast_frames: Also output a confirmed track for this number of
+            frames after its last match, at its predicted box. Upstream outputs
+            only the tracks matched in the current frame (zero).
     """
 
     min_conf: float = field(default=0.6, metadata={"ge": 0.0, "le": 1.0})
@@ -49,6 +54,8 @@ class StrongSortConfig(TrackerConfig):
     gating_only_position: bool = False
     geometric_recovery_max_age: int = field(default=1, metadata={"ge": 1})
     det_thresh: float = field(default=0.3, metadata={"ge": 0.0, "le": 1.0})
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
+    output_coast_frames: int = field(default=0, metadata={"ge": 0})
 
     use_cmc: bool = True
     cmc_method: str = field(default="ecc", metadata={"choices": ("ecc", "orb", "sof", "sift")})

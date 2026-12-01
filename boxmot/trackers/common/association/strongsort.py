@@ -168,6 +168,7 @@ def gate_cost_matrix(
     only_position=False,
     *,
     gated_mask: np.ndarray | None = None,
+    gate_scale: float = 1.0,
 ):
     """Blend eligible costs with geometric Mahalanobis distance.
 
@@ -201,6 +202,8 @@ def gate_cost_matrix(
         When supplied, write the Boolean motion gate into this output array
         before blending costs. This keeps hard gates available to auxiliary
         association cues without recomputing motion distances.
+    gate_scale : Optional[float]
+        Multiplier of the 95% chi-square gate. Defaults to 1.0 (upstream).
     Returns
     -------
     ndarray
@@ -218,7 +221,7 @@ def gate_cost_matrix(
         boxes = boxes_by_geometry[track.is_obb]
         distances = motion_gating_distance(track, boxes, only_position=only_position)
         blocked = ~np.isfinite(cost_matrix[row]) | ~np.isfinite(distances)
-        blocked |= distances > motion_gating_threshold(track, only_position=only_position)
+        blocked |= distances > motion_gating_threshold(track, only_position=only_position) * gate_scale
         if gated_mask is not None:
             gated_mask[row] = blocked
         eligible = ~blocked
