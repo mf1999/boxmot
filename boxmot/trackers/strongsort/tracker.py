@@ -235,7 +235,12 @@ class StrongSort(BoxTracker):
         boxes = Track.batch_geometry(visible, is_obb=self.is_obb)
         if boxes is None:
             boxes = np.asarray([track.xywha if self.is_obb else track.to_tlbr() for track in visible])
-        return self.format_outputs(visible, dtype=np.float32, boxes=boxes)
+        outputs = self.format_outputs(visible, dtype=np.float32, boxes=boxes)
+        if coast:
+            # A coasting track has no detection in this frame: -1, as in EagerMOT.
+            stale = np.asarray([track.time_since_update > 0 for track in visible], dtype=bool)
+            outputs[stale, self.detection_layout.schema.track_detection_index] = -1
+        return outputs
 
     def _predict_tracks(self) -> None:
         """Propagate all active track states to the current frame."""
