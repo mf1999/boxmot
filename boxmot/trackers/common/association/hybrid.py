@@ -148,6 +148,7 @@ def associate_hybrid(
     geometry_conditioner: Callable[[np.ndarray], np.ndarray] | None = None,
     gate_before_assignment: bool = False,
     cost_conditioner: Callable[[np.ndarray], np.ndarray] | None = None,
+    confidence_weight: float = 1.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Associate geometry, motion and confidence, optionally conditioning the final cost."""
     if len(tracks) == 0:
@@ -168,7 +169,7 @@ def associate_hybrid(
             corner_velocities,
             velocity_weight,
         )
-        - confidence_difference(detections, tracks, track_confidence_column=4)
+        - confidence_weight * confidence_difference(detections, tracks, track_confidence_column=4)
     )
     candidates = _geometry_candidates(
         similarity, ranking_similarity, similarity_threshold, gate_before_assignment, cost_conditioner
@@ -201,11 +202,14 @@ def associate_hybrid_with_reid(
     gate_before_assignment: bool = False,
     cost_conditioner: Callable[[np.ndarray], np.ndarray] | None = None,
     ranking_embedding_cost: np.ndarray | None = None,
+    confidence_weight: float = 1.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Associate geometry, motion and appearance while preserving acceptance gates.
 
     ``ranking_embedding_cost`` changes appearance ranking independently of the
     original appearance-distance gate. ``cost_conditioner`` runs after all cues.
+    ``confidence_weight`` scales the confidence-difference ranking cue. The
+    acceptance gate keeps the unweighted difference.
     """
     if len(tracks) == 0:
         return (
@@ -220,7 +224,7 @@ def associate_hybrid_with_reid(
         previous_observations,
         corner_velocities,
         velocity_weight,
-    ) - confidence_difference(detections, tracks, track_confidence_column=4)
+    ) - confidence_weight * confidence_difference(detections, tracks, track_confidence_column=4)
     assignment_cost = geometry_weight * -(similarity + motion_and_confidence)
     assignment_cost += embedding_weight * (embedding_cost if ranking_embedding_cost is None else ranking_embedding_cost)
     if longterm_embedding_cost is not None:

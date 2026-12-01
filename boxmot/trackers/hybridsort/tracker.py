@@ -116,6 +116,12 @@ class HybridSort(BoxTracker):
         self.tcm_first_step = bool(config.tcm_first_step)
         self.tcm_byte_step = bool(config.tcm_byte_step)
         self.tcm_byte_step_weight = float(config.tcm_byte_step_weight)
+        self.tcm_first_step_weight = float(config.tcm_first_step_weight)
+        self.ocr_iou_threshold = (
+            self.iou_threshold
+            if config.ocr_iou_threshold is None
+            else self._geometry_similarity_threshold(float(config.ocr_iou_threshold))
+        )
         self.with_longterm_reid = bool(config.with_longterm_reid)
         self.longterm_reid_weight = float(config.longterm_reid_weight)
         self.with_longterm_reid_correction = bool(config.with_longterm_reid_correction)
@@ -148,6 +154,7 @@ class HybridSort(BoxTracker):
             mode=self.config.motion_fusion,
             only_position=self.config.motion_fusion_only_position,
             lambda_=self.config.motion_fusion_lambda,
+            gate_scale=self.config.motion_fusion_gate_scale,
         ).T - 1.0
 
     def _track_detections(
@@ -286,6 +293,7 @@ class HybridSort(BoxTracker):
                 ),
                 cost_conditioner=(lambda costs: self._first_pass_cost(costs, high_batch.boxes))
                 if self.config.motion_fusion != "off" else None,
+                confidence_weight=self.tcm_first_step_weight,
             )
         elif self.tcm_first_step and len(dets_first) and len(trks):
             matched, unmatched_dets, unmatched_trks = associate_hybrid(
@@ -302,6 +310,7 @@ class HybridSort(BoxTracker):
                 ),
                 cost_conditioner=(lambda costs: self._first_pass_cost(costs, high_batch.boxes))
                 if self.config.motion_fusion != "off" else None,
+                confidence_weight=self.tcm_first_step_weight,
             )
         else:
             matched = np.empty((0, 2), dtype=int)
@@ -384,20 +393,20 @@ class HybridSort(BoxTracker):
                 similarity,
                 [self.active_tracks[idx] for idx in unmatched_trks],
                 high_batch.boxes[unmatched_dets],
-                threshold=self.iou_threshold,
+                threshold=self.ocr_iou_threshold,
             )
-            if similarity.max() > self.iou_threshold or (
-                self._asso_func_base_name == "centroid" and similarity.max() >= self.iou_threshold
+            if similarity.max() > self.ocr_iou_threshold or (
+                self._asso_func_base_name == "centroid" and similarity.max() >= self.ocr_iou_threshold
             ):
                 assignment_cost = -similarity
                 if self._asso_func_base_name == "centroid":
-                    assignment_cost = np.where(similarity >= self.iou_threshold, assignment_cost, np.inf)
+                    assignment_cost = np.where(similarity >= self.ocr_iou_threshold, assignment_cost, np.inf)
                 rematched = solve_assignment(assignment_cost)
                 to_remove_det_indices = []
                 to_remove_trk_indices = []
                 for mm in rematched:
                     det_rel, trk_rel = mm[0], mm[1]
-                    if similarity[det_rel, trk_rel] < self.iou_threshold:
+                    if similarity[det_rel, trk_rel] < self.ocr_iou_threshold:
                         continue
                     det_abs = unmatched_dets[det_rel]
                     trk_abs = unmatched_trks[trk_rel]
@@ -430,6 +439,7 @@ class HybridSort(BoxTracker):
                 confidence_floor=self.confidence_floor,
                 adapfs=self.adapfs,
                 track_thresh=self.track_thresh,
+                oru=self.config.oru,
                 cls=_safe_cls(cls_keep[i]),
                 det_ind=int(det_inds_keep[i]) if len(det_inds_keep) else -1,
                 id_allocator=self.id_allocator,

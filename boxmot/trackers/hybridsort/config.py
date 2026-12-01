@@ -47,6 +47,13 @@ class HybridSortConfig(TrackerConfig):
         longterm_reid_correction_thresh_low: Appearance-distance gate for low-score
             AABB matches when correction is enabled.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        tcm_first_step_weight: Weight of the confidence-difference ranking cue in the
+            first AABB pass. It does not change the acceptance gate.
+        ocr_iou_threshold: Similarity threshold of the last AABB pass against the
+            last observation. None uses ``iou_threshold``.
+        motion_fusion_gate_scale: Multiplier for the 95% chi-square gate of
+            ``motion_fusion``. It has no effect when ``motion_fusion`` is ``off``.
+        oru: Use observation-centric re-update after an occlusion gap (AABB tracks).
     """
 
     max_age: int = field(default=230, metadata={"ge": 0})
@@ -82,6 +89,11 @@ class HybridSortConfig(TrackerConfig):
     motion_fusion_only_position: bool = False
     fuse_detection_score: bool = False
     fuse_iou: bool = False
+
+    tcm_first_step_weight: float = field(default=1.0, metadata={"ge": 0})
+    ocr_iou_threshold: float | None = None
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
+    oru: bool = True
 
     use_cmc: bool = True
     cmc_min_conf: float | None = field(default=None, metadata={"ge": 0.0, "le": 1.0})

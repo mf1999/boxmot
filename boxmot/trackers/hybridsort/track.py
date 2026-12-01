@@ -82,6 +82,7 @@ class KalmanBoxTracker(SortBoxTrack):
         adapfs: bool = False,
         track_thresh: float = 0.5,
         confidence_floor: float = 0.1,
+        oru: bool = True,
         is_obb: bool = False,
         cls: int = 0,
         det_ind: int = -1,
@@ -90,6 +91,7 @@ class KalmanBoxTracker(SortBoxTrack):
         kalman_type: str | None = None,
     ):
         self.is_obb = bool(is_obb)
+        self.observation_centric = bool(oru)
         self.motion_model = create_motion_model(
             kalman_type or MotionModelKind.XYSCR, is_obb=self.is_obb, max_obs=max_obs, cls_id=int(cls)
         )
@@ -302,7 +304,9 @@ class KalmanBoxTracker(SortBoxTrack):
     ):
         """Correct a box and its appearance using the track's own history."""
         measurement = self._prepare_update(bbox, id_feature, update_feature=update_feature, cls=cls, det_ind=det_ind)
-        self.motion_model.update_filter(self.kf, measurement, observation_centric=True, confidence=float(self.conf))
+        self.motion_model.update_filter(
+            self.kf, measurement, observation_centric=self.observation_centric, confidence=float(self.conf)
+        )
         self._finish_update(measurement)
 
     def _prepare_update(
