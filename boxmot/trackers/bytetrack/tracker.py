@@ -76,7 +76,7 @@ class ByteTrack(BoxTracker):
         self.match_thresh = self._geometry_cost_threshold(config.match_thresh)
         self.second_match_thresh = self._geometry_cost_threshold(config.second_match_thresh)
         self.unconfirmed_match_thresh = self._geometry_cost_threshold(config.unconfirmed_match_thresh)
-        self.det_thresh = config.track_thresh  # Same as track_thresh
+        self.det_thresh = config.track_thresh if config.new_track_thresh is None else config.new_track_thresh
 
         # Motion model
         self.motion_model = create_motion_model(
@@ -331,13 +331,15 @@ class ByteTrack(BoxTracker):
             mode=self.config.motion_fusion,
             only_position=self.config.motion_fusion_only_position,
             lambda_=self.config.motion_fusion_lambda,
+            gate_scale=self.config.motion_fusion_gate_scale,
         )
 
     def _low_association_cost(self, tracks: list[STrack], detections: list[_Detection]) -> np.ndarray:
         """Condition the low-confidence association pass at its own threshold."""
-        return self._condition_association(
-            self.association_distance(tracks, detections), tracks, detections, threshold=self.second_match_thresh
-        )
+        costs = self.association_distance(tracks, detections)
+        if self.config.fuse_second_associate:
+            costs = fuse_score(costs, detections)
+        return self._condition_association(costs, tracks, detections, threshold=self.second_match_thresh)
 
     def _unconfirmed_association_cost(self, tracks: list[STrack], detections: list[_Detection]) -> np.ndarray:
         """Condition tentative matches using their configured cost threshold."""
