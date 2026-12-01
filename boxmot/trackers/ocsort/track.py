@@ -45,11 +45,13 @@ class KalmanBoxTracker(SortBoxTrack):
         *,
         noise_config: KalmanNoiseConfig | None = None,
         kalman_type: str | None = None,
+        oru: bool = True,
     ):
         """
         Initialises a tracker using initial bounding box.
 
         """
+        self.observation_centric = bool(oru)
         # define constant velocity model
         self.det_ind = det_ind
 
@@ -158,7 +160,9 @@ class KalmanBoxTracker(SortBoxTrack):
         Updates the state vector with observed bbox.
         """
         measurement = self._prepare_update(bbox, cls, det_ind)
-        self.motion_model.update_filter(self.kf, measurement, observation_centric=True, confidence=float(self.conf))
+        self.motion_model.update_filter(
+            self.kf, measurement, observation_centric=self.observation_centric, confidence=float(self.conf)
+        )
         self._finish_update(measurement)
 
     def _prepare_update(self, bbox, cls, det_ind) -> np.ndarray | None:

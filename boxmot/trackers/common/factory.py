@@ -53,6 +53,7 @@ _UNSUPPORTED_NATIVE_OPTIONS = {
     "botsort": frozenset({"removed_stracks_buffer", "fuse_second_associate", "motion_fusion_gate_scale"}),
     "bytetrack": frozenset({"new_track_thresh", "fuse_second_associate", "motion_fusion_gate_scale"}),
     "occluboost": frozenset({"kalman.adaptive_kf"}),
+    "ocsort": frozenset({"byte_iou_threshold", "ocr_iou_threshold", "motion_fusion_gate_scale", "oru"}),
 }
 _SPEC_FIELDS = frozenset({"backend", "geometry", "per_class", "class_ids", "class_names"})
 

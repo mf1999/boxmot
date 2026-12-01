@@ -82,6 +82,16 @@ class OcSort(BoxTracker):
         self.delta_t: int = config.delta_t
         self.inertia: float = config.inertia
         self.use_byte: bool = config.use_byte
+        self.byte_iou_threshold = (
+            self.iou_threshold
+            if config.byte_iou_threshold is None
+            else self._geometry_similarity_threshold(float(config.byte_iou_threshold))
+        )
+        self.ocr_iou_threshold = (
+            self.iou_threshold
+            if config.ocr_iou_threshold is None
+            else self._geometry_similarity_threshold(float(config.ocr_iou_threshold))
+        )
         self.frame_count: int = 0
         self.cmc = create_cmc(config.cmc_method, enabled=config.use_cmc)
         self._requires_frame = self._requires_frame or self.cmc is not None
@@ -187,6 +197,7 @@ class OcSort(BoxTracker):
                         mode=self.config.motion_fusion,
                         only_position=self.config.motion_fusion_only_position,
                         lambda_=self.config.motion_fusion_lambda,
+                        gate_scale=self.config.motion_fusion_gate_scale,
                     ).T - 1.0
                 ) if self.config.motion_fusion != "off" else None,
             ),
@@ -213,14 +224,14 @@ class OcSort(BoxTracker):
                 similarity,
                 [self.active_tracks[t] for t in unmatched_trks],
                 dets_second,
-                threshold=self.iou_threshold,
+                threshold=self.byte_iou_threshold,
             )
             low_stage = AssociationStage(
                 name="ocsort_low",
-                threshold=self.iou_threshold,
+                threshold=self.byte_iou_threshold,
                 matcher=lambda _tracks, _detections: detection_track_similarity_assignment(
                     similarity,
-                    self.iou_threshold,
+                    self.byte_iou_threshold,
                     solve_assignment,
                     gate_before_assignment=self._asso_func_base_name == "centroid",
                 ),
@@ -250,14 +261,14 @@ class OcSort(BoxTracker):
                     similarity,
                     [self.active_tracks[t] for t in rematch_trk_indices],
                     left_dets,
-                    threshold=self.iou_threshold,
+                    threshold=self.ocr_iou_threshold,
                 )
                 rematch_stage = AssociationStage(
                     name="ocsort_high_rematch",
-                    threshold=self.iou_threshold,
+                    threshold=self.ocr_iou_threshold,
                     matcher=lambda _tracks, _detections: detection_track_similarity_assignment(
                         similarity,
-                        self.iou_threshold,
+                        self.ocr_iou_threshold,
                         solve_assignment,
                         gate_before_assignment=self._asso_func_base_name == "centroid",
                     ),
@@ -289,6 +300,7 @@ class OcSort(BoxTracker):
                 id_allocator=self.id_allocator,
                 noise_config=self.kalman_noise_config,
                 kalman_type=self.kalman_config.type,
+                oru=self.config.oru,
             )
             self.active_tracks.append(trk)
         i = len(self.active_tracks)

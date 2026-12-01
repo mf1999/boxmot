@@ -26,6 +26,13 @@ class OcSortConfig(TrackerConfig):
         use_byte: Enable a second association pass for detections between
             ``min_conf`` and the shared detection threshold.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        byte_iou_threshold: Similarity threshold of the low-score pass when
+            ``use_byte`` is enabled. None uses ``iou_threshold``.
+        ocr_iou_threshold: Similarity threshold of the last pass against the
+            last observation. None uses ``iou_threshold``.
+        motion_fusion_gate_scale: Multiplier for the 95% chi-square gate of
+            ``motion_fusion``. It has no effect when ``motion_fusion`` is ``off``.
+        oru: Use observation-centric re-update after an occlusion gap.
     """
 
     min_conf: float = field(default=0.1, metadata={"ge": 0.0, "le": 1.0})
@@ -38,6 +45,11 @@ class OcSortConfig(TrackerConfig):
     motion_fusion_lambda: float = field(default=0.98, metadata={"ge": 0.0, "le": 1.0})
     motion_fusion_only_position: bool = False
     fuse_detection_score: bool = False
+
+    byte_iou_threshold: float | None = None
+    ocr_iou_threshold: float | None = None
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
+    oru: bool = True
 
     use_cmc: bool = False
     cmc_method: str = field(default="sof", metadata={"choices": ("ecc", "orb", "sof", "sift")})
