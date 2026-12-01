@@ -130,6 +130,7 @@ class BoostTrack(BoxTracker):
             mode=self.config.motion_fusion,
             only_position=self.config.motion_fusion_only_position,
             lambda_=self.config.motion_fusion_lambda,
+            gate_scale=self.config.motion_fusion_gate_scale,
         ).T
 
     def _track_boxes(self, tracks: list[KalmanBoxTracker]) -> np.ndarray:
@@ -249,6 +250,8 @@ class BoostTrack(BoxTracker):
             lambda_shape=self.lambda_shape,
             s_sim_corr=self.s_sim_corr,
             lambda_emb_multiplier=self.lambda_emb_multiplier,
+            mhd_softmax_temp=self.config.mhd_softmax_temp,
+            mhd_limit=self.config.mhd_limit,
             appearance_thresh=self.appearance_thresh,
             appearance_iou_fraction=self.appearance_iou_fraction,
             geometry_matrix=geometry_similarity,
@@ -320,7 +323,9 @@ class BoostTrack(BoxTracker):
         return (
             AssociationFunction.iou_batch(detections, trackers)
             if not buffered
-            else soft_biou_batch(detections, trackers)
+            else soft_biou_batch(
+                detections, trackers, k1=self.config.soft_biou_det_scale, k2=self.config.soft_biou_track_scale
+            )
         )
 
     def get_mh_dist_matrix(self, detections: np.ndarray, n_dims: int | None = None) -> np.ndarray:
@@ -394,7 +399,7 @@ class BoostTrack(BoxTracker):
         if self.use_rich_s:
             sbiou_matrix = self.get_iou_matrix(detections, True, tracker_rows=trackers)
             distances = self.get_mh_dist_matrix(detections) if motion_distances is None else motion_distances
-            mhd_sim = MhDist_similarity(distances, 1)
+            mhd_sim = MhDist_similarity(distances, self.config.mhd_softmax_temp, self.config.mhd_limit)
             shape_sim = shape_similarity(detections, trackers, self.s_sim_corr)
             S = (mhd_sim + shape_sim + sbiou_matrix) / 3
         else:
@@ -416,7 +421,11 @@ class BoostTrack(BoxTracker):
             threshold_e = self.dlo_threshold_end
             tmp = (
                 S
-                > np.maximum(threshold_s - np.array([trk.time_since_update - 1 for trk in self.trackers]), threshold_e)
+                > np.maximum(
+                    threshold_s
+                    - self.config.dlo_threshold_slope * np.array([trk.time_since_update - 1 for trk in self.trackers]),
+                    threshold_e,
+                )
             ).max(1)
             scores = detections[:, 4].copy()
             scores[tmp] = np.maximum(scores[tmp], self.det_thresh + 1e-5)
@@ -442,7 +451,7 @@ class BoostTrack(BoxTracker):
 
         if self.use_rich_s:
             distances = self.get_mh_dist_matrix(boosted) if motion_distances is None else motion_distances
-            mhd_sim = MhDist_similarity(distances, 1)
+            mhd_sim = MhDist_similarity(distances, self.config.mhd_softmax_temp, self.config.mhd_limit)
             shape_sim = shape_similarity_obb(boxes, trackers[:, :5])
             soft_iou = soft_biou_batch_obb(
                 np.column_stack((boxes, self.detection_layout.confidences(boosted))),
@@ -470,7 +479,8 @@ class BoostTrack(BoxTracker):
             )
         if self.use_vt:
             visibility_thresholds = np.maximum(
-                self.dlo_threshold_start - np.array([trk.time_since_update - 1 for trk in self.trackers]),
+                self.dlo_threshold_start
+                - self.config.dlo_threshold_slope * np.array([trk.time_since_update - 1 for trk in self.trackers]),
                 self.dlo_threshold_end,
             )
             visible = (similarity > visibility_thresholds).max(axis=1)
