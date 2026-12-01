@@ -77,8 +77,8 @@ def soft_biou_batch_obb(detections: np.ndarray, trackers: np.ndarray) -> np.ndar
 def MhDist_similarity(
     mahalanobis_distance: np.ndarray,
     softmax_temp: float = 1.0,
+    limit: float = 13.2767,  # 99% conf interval https://www.mathworks.com/help/stats/chi2inv.html
 ) -> np.ndarray:
-    limit = 13.2767  # 99% conf interval https://www.mathworks.com/help/stats/chi2inv.html
     mahalanobis_distance = deepcopy(mahalanobis_distance)
     mask = mahalanobis_distance > limit
     mahalanobis_distance[mask] = limit
@@ -90,7 +90,7 @@ def MhDist_similarity(
     return mahalanobis_distance
 
 
-def soft_biou_batch(bboxes1, bboxes2):
+def soft_biou_batch(bboxes1, bboxes2, k1: float = 0.25, k2: float = 0.5):
     """
     Computes soft BIoU between two bboxes in the form [x1,y1,x2,y2]
     BIoU is introduced in https://arxiv.org/pdf/2211.14317
@@ -101,8 +101,6 @@ def soft_biou_batch(bboxes1, bboxes2):
 
     bboxes2 = np.expand_dims(bboxes2, 0)
     bboxes1 = np.expand_dims(bboxes1, 1)
-    k1 = 0.25
-    k2 = 0.5
     b2conf = bboxes2[..., 4]
     b1x1 = bboxes1[..., 0] - (bboxes1[..., 2] - bboxes1[..., 0]) * (1 - b2conf) * k1
     b2x1 = bboxes2[..., 0] - (bboxes2[..., 2] - bboxes2[..., 0]) * (1 - b2conf) * k2
@@ -219,6 +217,8 @@ def associate(
     appearance_thresh: float = 0.75,
     appearance_iou_fraction: float = 0.5,
     cost_conditioner: Callable[[np.ndarray], np.ndarray] | None = None,
+    mhd_softmax_temp: float = 1.0,
+    mhd_limit: float = 13.2767,
 ):
     """Combine geometry, motion, shape, and weighted appearance before gated matching."""
     if len(trackers) == 0:
@@ -247,7 +247,7 @@ def associate(
         conf = None
 
     if mahalanobis_distance is not None and mahalanobis_distance.size > 0:
-        mahalanobis_distance = MhDist_similarity(mahalanobis_distance)
+        mahalanobis_distance = MhDist_similarity(mahalanobis_distance, mhd_softmax_temp, mhd_limit)
 
         cost_matrix += lambda_mhd * mahalanobis_distance
         if conf is not None:
