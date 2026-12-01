@@ -52,7 +52,10 @@ _FORBIDDEN_NATIVE_MASK_OPTIONS = frozenset(
 _UNSUPPORTED_NATIVE_OPTIONS = {
     "botsort": frozenset({"removed_stracks_buffer", "fuse_second_associate", "motion_fusion_gate_scale"}),
     "bytetrack": frozenset({"new_track_thresh", "fuse_second_associate", "motion_fusion_gate_scale"}),
-    "occluboost": frozenset({"kalman.adaptive_kf"}),
+    "occluboost": frozenset({
+        "kalman.adaptive_kf", "dlo_threshold_slope", "mhd_softmax_temp", "mhd_limit",
+        "soft_biou_det_scale", "soft_biou_track_scale", "motion_fusion_gate_scale",
+    }),
     "ocsort": frozenset({"byte_iou_threshold", "ocr_iou_threshold", "motion_fusion_gate_scale", "oru"}),
     "sfsort": frozenset({
         "match_th_first_max", "bbsi_shape_weight", "bbsi_center_weight",

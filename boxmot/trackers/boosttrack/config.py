@@ -48,9 +48,22 @@ class BoostTrackConfig(TrackerConfig):
         motion_fusion: Additional first-pass Kalman gate or motion-cost blend.
         motion_fusion_lambda: Existing-cost weight in the optional motion blend.
         motion_fusion_only_position: Use only centers for the additional motion gate.
+        motion_fusion_gate_scale: Multiplier for the 95% chi-square gate of
+            ``motion_fusion``. It has no effect when ``motion_fusion`` is ``off``.
         fuse_iou: Fuse appearance similarity with IoU before appearance weighting.
         fuse_detection_score: Fuse detection confidence into first-pass geometry.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        dlo_threshold_slope: Decrease of the DLO similarity threshold for each
+            missed frame after the first. The original BoostTrack uses
+            ``(dlo_threshold_start - dlo_threshold_end) / 20``.
+        mhd_softmax_temp: Softmax temperature of the Mahalanobis similarity in
+            association and in rich DLO similarity.
+        mhd_limit: Squared Mahalanobis distance at which the Mahalanobis
+            similarity becomes zero (99% chi-square value for four dimensions).
+        soft_biou_det_scale: Box expansion factor of detections in the soft
+            buffered IoU of rich DLO similarity.
+        soft_biou_track_scale: Box expansion factor of tracks in the soft
+            buffered IoU of rich DLO similarity.
     """
 
     max_age: int = field(default=60, metadata={"ge": 0})
@@ -84,9 +97,15 @@ class BoostTrackConfig(TrackerConfig):
     motion_fusion: str = field(default="off", metadata={"choices": ("off", "gate", "blend")})
     motion_fusion_lambda: float = field(default=0.98, metadata={"ge": 0.0, "le": 1.0})
     motion_fusion_only_position: bool = False
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
     fuse_iou: bool = False
     fuse_detection_score: bool = False
     det_thresh: float = field(default=0.6, metadata={"ge": 0.0, "le": 1.0})
+    dlo_threshold_slope: float = field(default=1.0, metadata={"ge": 0.0})
+    mhd_softmax_temp: float = field(default=1.0, metadata={"gt": 0.0})
+    mhd_limit: float = field(default=13.2767, metadata={"gt": 0.0})
+    soft_biou_det_scale: float = field(default=0.25, metadata={"ge": 0.0})
+    soft_biou_track_scale: float = field(default=0.5, metadata={"ge": 0.0})
 
     cmc_min_conf: float | None = field(default=None, metadata={"ge": 0.0, "le": 1.0})
 
