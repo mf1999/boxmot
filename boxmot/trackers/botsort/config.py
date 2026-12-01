@@ -43,6 +43,10 @@ class BotSortConfig(TrackerConfig):
         unconfirmed_emb_scale: Divisor applied to tentative-track embedding distances.
         removed_stracks_buffer: Maximum number of removed tracks retained in history.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        fuse_second_associate: Fuse detection confidence into the low-confidence
+            geometry cost. Upstream does not fuse in this pass.
+        motion_fusion_gate_scale: Multiplier of the 95% chi-square motion gate.
+            It has an effect only when ``motion_fusion`` is not ``off``.
     """
 
     track_high_thresh: float = field(default=0.6296854875023994, metadata={"ge": 0.0, "le": 1.0})
@@ -69,6 +73,8 @@ class BotSortConfig(TrackerConfig):
     unconfirmed_emb_scale: float = field(default=2.5445206391993294, metadata={"gt": 0})
     removed_stracks_buffer: int = field(default=329, metadata={"ge": 0})
     det_thresh: float = field(default=0.3, metadata={"ge": 0.0, "le": 1.0})
+    fuse_second_associate: bool = False
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
 
 
 __all__ = ("BotSortConfig",)

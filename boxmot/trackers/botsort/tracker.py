@@ -316,6 +316,7 @@ class BotSort(BoxTracker):
                 mode=self.config.motion_fusion,
                 only_position=self.config.motion_fusion_only_position,
                 lambda_=self.config.motion_fusion_lambda,
+                gate_scale=self.config.motion_fusion_gate_scale,
             )
         blocked = ~np.isfinite(costs)
         costs = self._condition_association(costs, tracks, detections, threshold=self.match_thresh)
@@ -324,8 +325,11 @@ class BotSort(BoxTracker):
 
     def _second_association_cost(self, tracks, detections) -> np.ndarray:
         """Apply temporal masks to the low-confidence pass at its own threshold."""
+        costs = self.association_distance(tracks, detections)
+        if self.config.fuse_second_associate:
+            costs = fuse_score(costs, detections)
         return self._condition_association(
-            self.association_distance(tracks, detections),
+            costs,
             tracks,
             detections,
             threshold=self.second_match_thresh,

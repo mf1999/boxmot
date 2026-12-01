@@ -275,12 +275,14 @@ def fuse_motion(
     *,
     only_position: bool = False,
     lambda_: float = 0.98,
+    gate_scale: float = 1.0,
 ) -> np.ndarray:
     """Gate pairs and blend costs with raw squared Mahalanobis distance.
 
     ``lambda_`` weights the original cost; one performs gating only, and zero
     uses motion distance alone. Forbidden input edges remain forbidden at both
-    endpoints. The 95% chi-square threshold is applied before blending.
+    endpoints. The 95% chi-square threshold, multiplied by ``gate_scale``, is
+    applied before blending.
     """
     if not np.isfinite(lambda_) or not 0.0 <= lambda_ <= 1.0:
         raise ValueError("Motion fusion lambda_ must be a finite value in [0, 1].")
@@ -294,7 +296,7 @@ def fuse_motion(
     for row, track in enumerate(tracks):
         distances = motion_gating_distance(track, boxes, only_position=only_position)
         eligible = np.isfinite(costs[row]) & np.isfinite(distances)
-        eligible &= distances <= motion_gating_threshold(track, only_position=only_position)
+        eligible &= distances <= motion_gating_threshold(track, only_position=only_position) * gate_scale
         result[row, ~eligible] = np.inf
         result[row, eligible] = lambda_ * costs[row, eligible] + (1.0 - lambda_) * distances[eligible]
     return result
@@ -306,9 +308,12 @@ def gate_cost_matrix(
     detection_boxes: np.ndarray,
     *,
     only_position: bool = False,
+    gate_scale: float = 1.0,
 ) -> np.ndarray:
     """Remove geometrically implausible pairs without rescaling eligible costs."""
-    return fuse_motion(cost_matrix, tracks, detection_boxes, only_position=only_position, lambda_=1.0)
+    return fuse_motion(
+        cost_matrix, tracks, detection_boxes, only_position=only_position, lambda_=1.0, gate_scale=gate_scale
+    )
 
 
 def apply_motion_fusion(
@@ -319,12 +324,15 @@ def apply_motion_fusion(
     mode: Literal["off", "gate", "blend"],
     only_position: bool = False,
     lambda_: float = 0.98,
+    gate_scale: float = 1.0,
 ) -> np.ndarray:
     """Apply the configured association motion policy without changing inputs."""
     if mode == "off":
         return cost_matrix
     if mode == "gate":
-        return gate_cost_matrix(cost_matrix, tracks, detection_boxes, only_position=only_position)
+        return gate_cost_matrix(cost_matrix, tracks, detection_boxes, only_position=only_position, gate_scale=gate_scale)
     if mode == "blend":
-        return fuse_motion(cost_matrix, tracks, detection_boxes, only_position=only_position, lambda_=lambda_)
+        return fuse_motion(
+            cost_matrix, tracks, detection_boxes, only_position=only_position, lambda_=lambda_, gate_scale=gate_scale
+        )
     raise ValueError(f"Unknown motion fusion mode: {mode!r}.")
