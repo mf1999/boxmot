@@ -171,7 +171,7 @@ dependencies = [
   "threadpoolctl>=3.6.0,<4.0.0",
   "pandas<3.0.0,>=2.0.0",
   # Keep benchmark preprocessing stable: newer OpenCV resize kernels change detections.
-  "opencv-python==4.11.0.86",
+  "opencv-python>=4.11.0.86",
   "torch>=2.2.1,<3.0.0",
   "torchvision>=0.17.1,<1.0.0",
   # MobileNetV4 ImageNet backbones and weights from Hugging Face pytorch-image-models.
@@ -225,7 +225,7 @@ service-runtime = [
   "lapcpp>=1.0.0,<2.0.0",
   "numpy>=2.2.0",
   # Match the main runtime's resize kernels in the standalone service image.
-  "opencv-python-headless==4.11.0.86",
+  "opencv-python-headless>=4.11.0.86",
   "pydantic>=2.5.0,<2.12.0",
   "pyyaml>=6.0.0,<7.0.0",
   "rich>=15.0.0",
