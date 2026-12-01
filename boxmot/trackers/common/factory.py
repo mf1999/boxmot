@@ -50,7 +50,7 @@ _FORBIDDEN_NATIVE_MASK_OPTIONS = frozenset(
     {"mask_guidance", "masks", "supports_masks", "use_masks", *MASK_GUIDANCE_OPTIONS}
 )
 _UNSUPPORTED_NATIVE_OPTIONS = {
-    "botsort": frozenset({"removed_stracks_buffer"}),
+    "botsort": frozenset({"removed_stracks_buffer", "fuse_second_associate", "motion_fusion_gate_scale"}),
     "bytetrack": frozenset({"new_track_thresh", "fuse_second_associate", "motion_fusion_gate_scale"}),
     "occluboost": frozenset({"kalman.adaptive_kf"}),
 }
