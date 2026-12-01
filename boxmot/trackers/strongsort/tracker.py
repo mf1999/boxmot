@@ -230,7 +230,8 @@ class StrongSort(BoxTracker):
         self.apply_cmc(img, dets, self.tracks)
         self._update_tracks(detections)
 
-        visible = [track for track in self.tracks if track.is_confirmed() and track.time_since_update < 1]
+        coast = self.config.output_coast_frames
+        visible = [track for track in self.tracks if track.is_confirmed() and track.time_since_update <= coast]
         boxes = Track.batch_geometry(visible, is_obb=self.is_obb)
         if boxes is None:
             boxes = np.asarray([track.xywha if self.is_obb else track.to_tlbr() for track in visible])
@@ -326,6 +327,7 @@ class StrongSort(BoxTracker):
                 self.mc_lambda,
                 only_position=self.gating_only_position,
                 gated_mask=gated_mask,
+                gate_scale=self.config.motion_fusion_gate_scale,
             )
         elif self.config.motion_fusion == "gate":
             cost_matrix = gate_motion_cost(
@@ -333,8 +335,9 @@ class StrongSort(BoxTracker):
                 selected_tracks,
                 self._association_boxes(selected_detections),
                 only_position=self.gating_only_position,
+                gate_scale=self.config.motion_fusion_gate_scale,
             )
-            gated_mask[:] = ~np.isfinite(cost_matrix)
+            gated_mask[:] =~np.isfinite(cost_matrix)
         # Assignment must never recover a motion rejection by rescaling a
         # finite sentinel, changing the cost threshold, or applying mask cues.
         cost_matrix[gated_mask] = np.inf
