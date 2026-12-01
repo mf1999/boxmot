@@ -48,6 +48,8 @@ class BoostTrackConfig(TrackerConfig):
         motion_fusion: Additional first-pass Kalman gate or motion-cost blend.
         motion_fusion_lambda: Existing-cost weight in the optional motion blend.
         motion_fusion_only_position: Use only centers for the additional motion gate.
+        motion_fusion_gate_scale: Multiplier for the 95% chi-square gate of
+            ``motion_fusion``. It has no effect when ``motion_fusion`` is ``off``.
         fuse_iou: Fuse appearance similarity with IoU before appearance weighting.
         fuse_detection_score: Fuse detection confidence into first-pass geometry.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
@@ -95,6 +97,7 @@ class BoostTrackConfig(TrackerConfig):
     motion_fusion: str = field(default="off", metadata={"choices": ("off", "gate", "blend")})
     motion_fusion_lambda: float = field(default=0.98, metadata={"ge": 0.0, "le": 1.0})
     motion_fusion_only_position: bool = False
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
     fuse_iou: bool = False
     fuse_detection_score: bool = False
     det_thresh: float = field(default=0.6, metadata={"ge": 0.0, "le": 1.0})

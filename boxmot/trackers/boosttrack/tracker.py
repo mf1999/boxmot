@@ -130,6 +130,7 @@ class BoostTrack(BoxTracker):
             mode=self.config.motion_fusion,
             only_position=self.config.motion_fusion_only_position,
             lambda_=self.config.motion_fusion_lambda,
+            gate_scale=self.config.motion_fusion_gate_scale,
         ).T
 
     def _track_boxes(self, tracks: list[KalmanBoxTracker]) -> np.ndarray:
