@@ -90,6 +90,11 @@ class DeepOcSort(BoxTracker):
         self.aw_param = config.aw_param
         self.use_embeddings = config.use_embeddings
         self.aw_off = config.aw_off
+        self.ocr_iou_threshold = (
+            self.iou_threshold
+            if config.ocr_iou_threshold is None
+            else self._geometry_similarity_threshold(config.ocr_iou_threshold)
+        )
         # "similarity transforms using feature point extraction, optical flow, and RANSAC"
         self.cmc = create_cmc(config.cmc_method, enabled=config.use_cmc)
         self._requires_frame = self._requires_frame or self.cmc is not None
@@ -214,6 +219,7 @@ class DeepOcSort(BoxTracker):
                 self.aw_off,
                 self.aw_param,
                 is_obb=self.is_obb,
+                emb_geometry_gate=self.config.emb_geometry_gate,
                 gate_before_assignment=self._asso_func_base_name == "centroid",
                 similarity_conditioner=lambda similarity: self._first_pass_similarity(
                     similarity, _tracks, _detections, threshold=self.iou_threshold
@@ -226,6 +232,7 @@ class DeepOcSort(BoxTracker):
                         mode=self.config.motion_fusion,
                         only_position=self.config.motion_fusion_only_position,
                         lambda_=self.config.motion_fusion_lambda,
+                        gate_scale=self.config.motion_fusion_gate_scale,
                     ).T - 1.0
                 ) if self.config.motion_fusion != "off" or (self.use_embeddings and self.config.fuse_iou) else None,
             ),
@@ -256,14 +263,14 @@ class DeepOcSort(BoxTracker):
                     similarity,
                     [self.active_tracks[t] for t in rematch_trk_indices],
                     left_dets,
-                    threshold=self.iou_threshold,
+                    threshold=self.ocr_iou_threshold,
                 )
                 rematch_stage = AssociationStage(
                     name="deepocsort_ocr_rematch",
-                    threshold=self.iou_threshold,
+                    threshold=self.ocr_iou_threshold,
                     matcher=lambda _tracks, _detections: detection_track_similarity_assignment(
                         similarity,
-                        self.iou_threshold,
+                        self.ocr_iou_threshold,
                         solve_assignment,
                         gate_before_assignment=self._asso_func_base_name == "centroid",
                     ),
@@ -288,6 +295,13 @@ class DeepOcSort(BoxTracker):
         # create and initialise new trackers for unmatched detections
         for i in unmatched_dets:
             tracker_cls = DeepOBBKalmanBoxTracker if self.is_obb else KalmanBoxTracker
+            # ponytail: the OBB track class does not take the motion keywords; OBB is out of scope.
+            motion = {} if self.is_obb else {
+                "oru": self.config.oru,
+                "oru_max_obs": self.config.oru_max_obs,
+                "r_size_scale": self.config.r_size_scale,
+                "q_area_velocity": self.config.q_area_velocity,
+            }
             trk = tracker_cls(
                 dets[i],
                 delta_t=self.delta_t,
@@ -297,6 +311,7 @@ class DeepOcSort(BoxTracker):
                 id_allocator=self.id_allocator,
                 noise_config=self.kalman_noise_config,
                 kalman_type=self.kalman_config.type,
+                **motion,
             )
             self.active_tracks.append(trk)
         i = len(self.active_tracks)

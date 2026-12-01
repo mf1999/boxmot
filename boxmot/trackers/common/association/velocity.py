@@ -68,13 +68,16 @@ def associate(
     similarity_conditioner: Callable[[np.ndarray], np.ndarray] | None = None,
     gate_before_assignment: bool = False,
     cost_conditioner: Callable[[np.ndarray], np.ndarray] | None = None,
+    emb_geometry_gate: float = 0.0,
 ):
     """Match geometry and motion, optionally conditioning geometric similarity.
 
     Conditioning precedes the unique-match fast path and affects both ranking
     and final geometric acceptance. Appearance gating still uses the original
     geometry so guidance does not change how motion or embeddings are weighted.
-    A final cost conditioner receives detection-by-track negative similarities
+    Appearance counts only for pairs whose original geometric similarity is
+    above ``emb_geometry_gate``. A final cost conditioner receives
+    detection-by-track negative similarities
     after all ranking cues and disables the unique-pair shortcut.
     """
     if len(trackers) == 0:
@@ -127,7 +130,7 @@ def associate(
             if emb_cost is None:
                 emb_cost = 0
             else:
-                emb_cost[original_similarity <= 0] = 0
+                emb_cost[original_similarity <= emb_geometry_gate] = 0
                 if not aw_off:
                     emb_cost = compute_aw_max_metric(emb_cost, w_assoc_emb, bottom=aw_param)
                 else:

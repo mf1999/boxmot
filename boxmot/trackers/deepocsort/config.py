@@ -29,6 +29,20 @@ class DeepOcSortConfig(TrackerConfig):
             embeddings from image frames with the configured ReID backend.
         aw_off: Disable adaptive weighting of appearance similarity.
         det_thresh: Minimum detection confidence for the shared tracking kernel.
+        motion_fusion_gate_scale: Multiplier for the 95% chi-square gate of
+            ``motion_fusion``. It has no effect when ``motion_fusion`` is ``off``.
+        ocr_iou_threshold: Similarity threshold of the second (OCR) pass against
+            the last observation. None uses ``iou_threshold``.
+        emb_geometry_gate: First-pass appearance similarity counts only for pairs
+            with a geometric similarity above this value.
+        oru: Use observation-centric re-update after an occlusion gap.
+        oru_max_obs: Length of the Kalman observation history. Each observed
+            frame takes two entries, so ORU replays gaps up to about
+            ``oru_max_obs - 2`` frames. A longer gap restores the frozen state.
+        r_size_scale: Factor of the measurement noise of area and aspect ratio
+            (XYSR filter only).
+        q_area_velocity: Process noise of the area velocity (XYSR filter only),
+            before ``kalman.noise.process_velocity_scale``.
     """
 
     delta_t: int = field(default=3, metadata={"gt": 0})
@@ -45,6 +59,14 @@ class DeepOcSortConfig(TrackerConfig):
     motion_fusion_only_position: bool = False
     fuse_detection_score: bool = False
     fuse_iou: bool = False
+    motion_fusion_gate_scale: float = field(default=1.0, metadata={"gt": 0.0})
+
+    ocr_iou_threshold: float | None = None
+    emb_geometry_gate: float = 0.0
+    oru: bool = True
+    oru_max_obs: int = field(default=50, metadata={"ge": 2})
+    r_size_scale: float = field(default=10.0, metadata={"gt": 0.0})
+    q_area_velocity: float = field(default=0.0001, metadata={"ge": 0.0})
 
     use_cmc: bool = True
     cmc_method: str = field(default="sof", metadata={"choices": ("ecc", "orb", "sof", "sift")})
