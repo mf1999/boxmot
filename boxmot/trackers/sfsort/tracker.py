@@ -180,7 +180,10 @@ class SFSORT(BoxTracker):
         )
 
         self.high_th = self.clamp(float(config.high_th), 0.0, 1.0)
-        self.match_th_first = self._geometry_cost_threshold(self.clamp(float(config.match_th_first), 0.0, 0.67))
+        self.match_th_first_max = float(config.match_th_first_max)
+        self.match_th_first = self._geometry_cost_threshold(
+            self.clamp(float(config.match_th_first), 0.0, self.match_th_first_max)
+        )
         self.new_track_th = self.clamp(float(config.new_track_th), self.high_th, 1.0)
         self.low_th = self.clamp(float(config.low_th), 0.0, self.high_th)
         self.match_th_second = self._geometry_cost_threshold(self.clamp(float(config.match_th_second), 0.0, 1.0))
@@ -260,8 +263,11 @@ class SFSORT(BoxTracker):
                 cost = self.calculate_cost(
                     track_pool,
                     definite_boxes,
+                    iou_only=self.config.first_iou_only,
                     is_obb=self.is_obb,
                     association_function=self.asso_func,
+                    shape_weight=self.config.bbsi_shape_weight,
+                    center_weight=self.config.bbsi_center_weight,
                 )
                 if self.config.fuse_detection_score:
                     cost = fuse_score(cost, definite_scores)
@@ -318,10 +324,14 @@ class SFSORT(BoxTracker):
             cost = self.calculate_cost(
                 unmatched_track_pool,
                 possible_boxes,
-                iou_only=True,
+                iou_only=self.config.second_iou_only,
                 is_obb=self.is_obb,
                 association_function=self.asso_func,
+                shape_weight=self.config.bbsi_shape_weight,
+                center_weight=self.config.bbsi_center_weight,
             )
+            if self.config.fuse_second_associate:
+                cost = fuse_score(cost, possible_scores)
             cost = self._condition_association(
                 cost, unmatched_track_pool, possible_boxes, threshold=self.match_th_second
             )
@@ -360,7 +370,7 @@ class SFSORT(BoxTracker):
             lnc = np.log10(count)
             hth = self.clamp(hth - (self.high_th_m * lnc), 0.0, 1.0)
             nth = self.clamp(nth + (self.new_track_th_m * lnc), hth, 1.0)
-            mth = self.clamp(mth - (self.match_th_first_m * lnc), 0.0, 0.67)
+            mth = self.clamp(mth - (self.match_th_first_m * lnc), 0.0, self.match_th_first_max)
         return hth, nth, self._geometry_cost_threshold(mth)
 
     def _purge_stale_lost_tracks(self) -> None:
@@ -482,6 +492,8 @@ class SFSORT(BoxTracker):
         iou_only: bool = False,
         is_obb: bool = False,
         association_function: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+        shape_weight: float = 1.0,
+        center_weight: float = 1.0,
     ) -> np.ndarray:
         """Calculate cost from the selected geometry and SFSORT box cues."""
         active_boxes = [track.bbox for track in tracks]
@@ -497,12 +509,16 @@ class SFSORT(BoxTracker):
                 boxes,
                 iou_only=iou_only,
                 association_function=association_function,
+                shape_weight=shape_weight,
+                center_weight=center_weight,
             )
         return SFSORT._calculate_cost_aabb(
             active_boxes,
             boxes,
             iou_only=iou_only,
             association_function=association_function,
+            shape_weight=shape_weight,
+            center_weight=center_weight,
         )
 
     @staticmethod
@@ -511,6 +527,8 @@ class SFSORT(BoxTracker):
         boxes: np.ndarray,
         iou_only: bool = False,
         association_function: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+        shape_weight: float = 1.0,
+        center_weight: float = 1.0,
     ) -> np.ndarray:
         association_function = association_function or AssociationFunction.iou_batch_obb
         iou = association_function(active_boxes, boxes)
@@ -530,7 +548,7 @@ class SFSORT(BoxTracker):
         sh = np.where(use_swapped, swapped_sh, direct_sh)
 
         center_penalty = SFSORT._obb_center_penalty(active_boxes, boxes)
-        return 1.0 - ((iou - center_penalty + sh + sw) / 3.0)
+        return 1.0 - ((iou - center_weight * center_penalty + shape_weight * sh + shape_weight * sw) / 3.0)
 
     @staticmethod
     def _calculate_cost_aabb(
@@ -538,6 +556,8 @@ class SFSORT(BoxTracker):
         boxes: np.ndarray,
         iou_only: bool = False,
         association_function: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None,
+        shape_weight: float = 1.0,
+        center_weight: float = 1.0,
     ) -> np.ndarray:
         eps = 1e-7
         b1_x1, b1_y1, b1_x2, b1_y2 = active_boxes.T
@@ -576,6 +596,8 @@ class SFSORT(BoxTracker):
             boxes_xyxy=boxes,
             sw=sw,
             sh=sh,
+            shape_weight=shape_weight,
+            center_weight=center_weight,
         )
 
     @staticmethod
@@ -589,6 +611,8 @@ class SFSORT(BoxTracker):
         boxes_xyxy: np.ndarray,
         sw: np.ndarray,
         sh: np.ndarray,
+        shape_weight: float = 1.0,
+        center_weight: float = 1.0,
     ) -> np.ndarray:
         eps = 1e-7
         inner_diag = np.abs(centerx1[:, None] - centerx2) + np.abs(centery1[:, None] - centery2)
@@ -600,6 +624,7 @@ class SFSORT(BoxTracker):
         outer_diag = np.abs(xxc2 - xxc1) + np.abs(yyc2 - yyc1)
         outer_diag = np.maximum(outer_diag, eps)
 
-        diou = iou - (inner_diag / outer_diag)
-        bbsi = diou + sh + sw
+        # A weight of 1.0 is exact in IEEE arithmetic, so the defaults keep upstream bytes.
+        diou = iou - center_weight * (inner_diag / outer_diag)
+        bbsi = diou + shape_weight * sh + shape_weight * sw
         return 1.0 - (bbsi / 3.0)

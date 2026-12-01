@@ -54,6 +54,10 @@ _UNSUPPORTED_NATIVE_OPTIONS = {
     "bytetrack": frozenset({"new_track_thresh", "fuse_second_associate", "motion_fusion_gate_scale"}),
     "occluboost": frozenset({"kalman.adaptive_kf"}),
     "ocsort": frozenset({"byte_iou_threshold", "ocr_iou_threshold", "motion_fusion_gate_scale", "oru"}),
+    "sfsort": frozenset({
+        "match_th_first_max", "bbsi_shape_weight", "bbsi_center_weight",
+        "first_iou_only", "second_iou_only", "fuse_second_associate",
+    }),
 }
 _SPEC_FIELDS = frozenset({"backend", "geometry", "per_class", "class_ids", "class_names"})
 

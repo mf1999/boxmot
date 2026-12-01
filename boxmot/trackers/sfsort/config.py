@@ -42,6 +42,17 @@ class SFSORTConfig(TrackerConfig):
         frame_height: Optional height in pixels, paired with ``frame_width``.
         horizontal_margin: Left and right margin size in pixels.
         vertical_margin: Top and bottom margin size in pixels.
+        match_th_first_max: Upper clamp of ``match_th_first``, also after
+            dynamic tuning.
+        bbsi_shape_weight: Weight of each of the two box-shape terms in the
+            first-pass BBSI cost.
+        bbsi_center_weight: Weight of the center-distance penalty in the
+            first-pass BBSI cost.
+        first_iou_only: Use only the geometric similarity, without the BBSI
+            terms, in the first pass.
+        second_iou_only: Use only the geometric similarity, without the BBSI
+            terms, in the second pass.
+        fuse_second_associate: Fuse detection confidence into second-pass costs.
     """
 
     high_th: float | None = field(default=0.6, metadata={"ge": 0.0, "le": 1.0, "none_uses_default": True})
@@ -62,6 +73,12 @@ class SFSORTConfig(TrackerConfig):
     frame_height: int | None = field(default=None, metadata={"gt": 0})
     horizontal_margin: int | None = field(default=0, metadata={"ge": 0})
     vertical_margin: int | None = field(default=0, metadata={"ge": 0})
+    match_th_first_max: float = field(default=0.67, metadata={"ge": 0.0})
+    bbsi_shape_weight: float = field(default=1.0, metadata={"ge": 0.0})
+    bbsi_center_weight: float = field(default=1.0, metadata={"ge": 0.0})
+    first_iou_only: bool = False
+    second_iou_only: bool = True
+    fuse_second_associate: bool = False
 
     def __post_init__(self) -> None:
         """Normalize default-valued inputs and validate paired dimensions."""
