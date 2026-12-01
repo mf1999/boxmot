@@ -36,11 +36,16 @@ class KalmanBoxTracker(SortBoxTrack):
         *,
         noise_config: KalmanNoiseConfig | None = None,
         kalman_type: str | None = None,
+        oru: bool = True,
+        oru_max_obs: int = 50,
+        r_size_scale: float = 10.0,
+        q_area_velocity: float = 0.0001,
     ):
         """
         Initialises a tracker using initial bounding box.
 
         """
+        self.observation_centric = oru
         # define constant velocity model
         self.max_obs = max_obs
         bbox = det[0:5]
@@ -51,6 +56,7 @@ class KalmanBoxTracker(SortBoxTrack):
         self.motion_model = create_motion_model(
             kalman_type or MotionModelKind.XYSR,
             is_obb=False,
+            max_obs=oru_max_obs,
             cls_id=int(self.cls),
         )
         self.kf = self.motion_model.create_filter(noise_config=noise_config)
@@ -75,7 +81,8 @@ class KalmanBoxTracker(SortBoxTrack):
                     [0, 0, 0, 1, 0, 0, 0],
                 ]
             )
-            self.kf.R[2:, 2:] *= 10.0
+            self.kf.R[2:, 2:] *= r_size_scale
+            self.kf.Q[6, 6] = q_area_velocity  # area velocity
             self.kf.P[4:, 4:] *= 1000.0  # give high uncertainty to the unobservable initial velocities
             self.kf.P *= 10.0
 
@@ -122,7 +129,9 @@ class KalmanBoxTracker(SortBoxTrack):
         """
 
         measurement = self._prepare_update(det)
-        self.motion_model.update_filter(self.kf, measurement, observation_centric=True, confidence=float(self.conf))
+        self.motion_model.update_filter(
+            self.kf, measurement, observation_centric=self.observation_centric, confidence=float(self.conf)
+        )
         self._finish_update(measurement)
 
     def _prepare_update(self, det) -> np.ndarray | None:
