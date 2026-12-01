@@ -342,7 +342,7 @@ class StrongSort(BoxTracker):
                 only_position=self.gating_only_position,
                 gate_scale=self.config.motion_fusion_gate_scale,
             )
-            gated_mask[:] =~np.isfinite(cost_matrix)
+            gated_mask[:] = ~np.isfinite(cost_matrix)
         # Assignment must never recover a motion rejection by rescaling a
         # finite sentinel, changing the cost threshold, or applying mask cues.
         cost_matrix[gated_mask] = np.inf
